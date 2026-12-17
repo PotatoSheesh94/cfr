@@ -2,7 +2,7 @@
 
 This is the public repository for the CFR decompiler, main site hosted at [benf.org/other/cfr](https://www.benf.org/other/cfr)
 
-CFR will decompile modern Java class files, including many language features introduced after Java 8. This fork is built and tested with the Java 25 LTS JDK while targeting Java 8 bytecode for broad runtime compatibility. ([FAQ](https://www.benf.org/other/cfr/faq.html)) It can also make a decent go of turning class files from other JVM languages back into Java!
+CFR will decompile modern Java class files, including many language features introduced after Java 8. This fork is built with JDK 25 and targets Java 8 bytecode for runtime compatibility from Java 8 onward. CI checks the runtime on Java 8, 11, 17, 21, 25, 26, and Java 27 early access, including a Java 27 class-file decompilation smoke test. ([FAQ](https://www.benf.org/other/cfr/faq.html)) It can also make a decent go of turning class files from other JVM languages back into Java!
 
 To use, simply run the specific version jar, with the class name(s) you want to decompile (either as a path to a class file, or as a fully qualified classname on your classpath).
 (`--help` to list arguments).
@@ -27,9 +27,9 @@ If you have an issue, please **_DO NOT_** include copyright materials.  I will h
 
 Dead easy!
 
-Install a current JDK 25 distribution and [Apache Maven](https://maven.apache.org/) 3.10.3 or newer. Then run `mvn --batch-mode clean verify` in the root directory. The project compiles with Java 25 and emits Java 8-compatible bytecode.
+Install JDK 25 and [Apache Maven](https://maven.apache.org/) 3.10.3 or newer. Then run `mvn --batch-mode clean verify` in the root directory. The project is built with Java 25 and emits Java 8-compatible bytecode.
 
-Java 25 is the supported build JDK for this fork. The Maven compiler uses the Java 8 release target so the resulting CFR JAR can still run on Java 8 and newer runtimes.
+The supported runtime baseline is Java 8. CI smoke-tests the built JAR on Java 8, 11, 17, 21, 25, and 26, plus Java 27 early access. The Java 27 job also compiles a Java 27 class and checks that CFR can decompile it. This validates the tested runtime matrix, but does not claim that every possible JDK vendor or update build has been tested.
 
 The main class is `org.benf.cfr.reader.Main`, so once you've built, you can test it out (from `target/classes`)
 ```
