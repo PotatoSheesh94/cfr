@@ -73,7 +73,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          java --version
+          java -version
           CFR_JAR="$(find dist -maxdepth 1 -name 'cfr-*-SNAPSHOT.jar' -print -quit)"
           test -n "$CFR_JAR"
           java -jar "$CFR_JAR" --help
