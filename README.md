@@ -2,7 +2,7 @@
 
 This is the public repository for the CFR decompiler, main site hosted at [benf.org/other/cfr](https://www.benf.org/other/cfr)
 
-CFR will decompile modern Java features - [including much of Java 9](https://www.benf.org/other/cfr/java9observations.html), [12](https://www.benf.org/other/cfr/switch_expressions.html) & [14](https://www.benf.org/other/cfr/java14instanceof_pattern), but is written entirely in Java 6, so will work anywhere!  ([FAQ](https://www.benf.org/other/cfr/faq.html)) - It'll even make a decent go of turning class files from other JVM languages back into java!
+CFR will decompile modern Java class files, including many language features introduced after Java 8. This fork is built and tested with the Java 25 LTS JDK while targeting Java 8 bytecode for broad runtime compatibility. ([FAQ](https://www.benf.org/other/cfr/faq.html)) It can also make a decent go of turning class files from other JVM languages back into Java!
 
 To use, simply run the specific version jar, with the class name(s) you want to decompile (either as a path to a class file, or as a fully qualified classname on your classpath).
 (`--help` to list arguments).
@@ -27,10 +27,9 @@ If you have an issue, please **_DO NOT_** include copyright materials.  I will h
 
 Dead easy!
 
-Just ensure you have [Maven](https://maven.apache.org/) installed. Then `mvn compile` in the root directory of this project will get you what you need.
+Install a current JDK 25 distribution and [Apache Maven](https://maven.apache.org/) 3.10.3 or newer. Then run `mvn --batch-mode clean verify` in the root directory. The project compiles with Java 25 and emits Java 8-compatible bytecode.
 
-Note: If you encounter a `maven-compiler-plugin...: Compilation failure` error while trying to compile the project then your `JAVA_HOME` environment variable is probably pointing to a JDK version that doesn't support `6` for the `source` or `target` compile options.
-Fix this by pointing `JAVA_HOME` to a JDK version that still supports compiling to Java 1.6 such as JDK 11. Also note, the version of Java on your `JAVA` may need to be greater than 1.6 if you are using Maven version `>=3.3.1` which requires Java 1.7. The best solution is to use JDK 8, 9, 10 or 11 for both your `PATH` and `JAVA_HOME`.
+Java 25 is the supported build JDK for this fork. The Maven compiler uses the Java 8 release target so the resulting CFR JAR can still run on Java 8 and newer runtimes.
 
 The main class is `org.benf.cfr.reader.Main`, so once you've built, you can test it out (from `target/classes`)
 ```
