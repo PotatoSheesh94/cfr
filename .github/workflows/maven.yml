@@ -1,61 +1,102 @@
-# This workflow will build a Java project with Maven
-# For more information see: https://help.github.com/actions/language-and-framework-guides/building-and-testing-java-with-maven
-
+# Build CFR once, then verify the resulting Java 8-compatible JAR on supported runtimes.
 name: Java CI with Maven
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   build:
+    name: Build and test on JDK 25
     runs-on: ubuntu-latest
 
     steps:
-    - name: Check out Git repository
-      uses: actions/checkout@v6
-      with:
-        # Clone decompilation test data submodule
-        submodules: true
+      - name: Check out Git repository
+        uses: actions/checkout@v7
+        with:
+          submodules: true
 
-    - name: Set up Java
-      uses: actions/setup-java@v5
-      with:
-        distribution: temurin
-        java-version: 8
-        cache: maven
+      - name: Set up Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
 
-    - id: maven-build
-      name: Build with Maven
-      run: mvn --batch-mode --update-snapshots -Dgpg.skip=true clean verify
+      - name: Verify Java and Maven versions
+        run: |
+          java --version
+          mvn --version
 
-    - name: Upload decompilation test failures artifact
-      # Only run when Maven build failed, see https://github.community/t/run-step-only-if-previous-step-failed/127124/3
-      if: failure() && steps.maven-build.outcome == 'failure'
-      uses: actions/upload-artifact@v7
-      with:
-        name: decompilation-test-failures-diff
-        path: target/cfr-test-failures-diff
+      - id: maven-build
+        name: Build with Maven
+        run: mvn --batch-mode --no-transfer-progress --update-snapshots -Dgpg.skip=true clean verify
 
-    - name: Upload main jar to artifact
-      uses: actions/upload-artifact@v7
-      with:
-        path: target/cfr-*-SNAPSHOT.jar
-        archive: false
+      - name: Upload decompilation test failures artifact
+        if: failure() && steps.maven-build.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: decompilation-test-failures-diff
+          path: target/cfr-test-failures-diff
 
-    - name: Upload sources jar to artifact
-      uses: actions/upload-artifact@v7
-      with:
-        path: target/cfr-*-SNAPSHOT-sources.jar
-        archive: false
+      - name: Upload CFR JAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: cfr-runtime-test-jar
+          path: target/cfr-*-SNAPSHOT.jar
+          if-no-files-found: error
 
-    - name: Upload javadoc jar to artifact
-      uses: actions/upload-artifact@v7
-      with:
-         path: target/cfr-*-SNAPSHOT-javadoc.jar
-         archive: false
+  runtime-compatibility:
+    name: Runtime compatibility on Java ${{ matrix.java }}
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['8', '11', '17', '21', '25', '26', '27-ea']
 
-    - name: Upload all jars to artifact
-      uses: actions/upload-artifact@v7
-      with:
-         name: CFR All JARs
-         path: target/*.jar
-         archive: true
+    steps:
+      - name: Download CFR JAR
+        uses: actions/download-artifact@v7
+        with:
+          name: cfr-runtime-test-jar
+          path: dist
+
+      - name: Set up Java ${{ matrix.java }}
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Verify Java runtime and CFR startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -version
+          CFR_JAR="$(find dist -maxdepth 1 -name 'cfr-*-SNAPSHOT.jar' -print -quit)"
+          test -n "$CFR_JAR"
+          java -jar "$CFR_JAR" --help
+
+      - name: Verify Java 27 class-file decompilation
+        if: matrix.java == '27-ea'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p fixture-src fixture-classes decompiled
+          cat > fixture-src/Java27Fixture.java <<'EOF'
+          public class Java27Fixture {
+              public static String describe(Object value) {
+                  return switch (value) {
+                      case String text -> "string:" + text;
+                      case Integer number -> "integer:" + number;
+                      case null -> "null";
+                      default -> "other";
+                  };
+              }
+          }
+          EOF
+          javac -d fixture-classes fixture-src/Java27Fixture.java
+          CFR_JAR="$(find dist -maxdepth 1 -name 'cfr-*-SNAPSHOT.jar' -print -quit)"
+          java -jar "$CFR_JAR" fixture-classes/Java27Fixture.class --outputdir decompiled
+          test -s decompiled/Java27Fixture.java
